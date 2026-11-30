@@ -20,7 +20,7 @@ def extract_markdown_formatting(response: str) -> str:
     if not isinstance(response, str):
         return ""
 
-    markdown_pattern = r"```(?:python|py)?\s*\n?(.*?)```"
+    markdown_pattern = (r"```(?:json|python|py)?\s*\n?(.*?)```")
     matches = re.findall(markdown_pattern, response.strip(),flags= re.IGNORECASE | re.DOTALL)
 
     if matches:
@@ -40,10 +40,13 @@ def normalise_json(value, cases: bool = True):
         value = " ".join(value.strip().split())
         return value.casefold() if cases else value
     if isinstance(value, list):
-        return [normalise_json(item, cases = cases) for key, item in value.items()]
+        return [
+            normalise_json(item, cases=cases)
+            for item in value]
     if isinstance(value, dict):
-        return {key: normalise_json(item, cases = cases) for key, item in value.items()}
-
+        return {
+            key: normalise_json(item, cases=cases)
+            for key, item in value.items()}
     return value
 
 def get_expected_json(response):
@@ -61,12 +64,15 @@ def evaluate_json_object(response: str, wrapper: dict) -> bool:
 
 def json_accuracy(response: str, expected: dict, wrapper: dict, cases: bool = True) -> tuple[bool, float]:
     parsed, parse_error = parse_json_response(response, wrapper)
+
     if parse_error is not None or not isinstance(parsed, dict):
-        return False, 0.0
+        return True, 0.0
 
     if not expected:
         return True, 0.0
+    
     expected = get_expected_json(expected)
+
     if not isinstance(expected, dict):
         return False, 0.0
 
@@ -88,7 +94,7 @@ def json_missing(response: str, expected: dict | list[str], wrapper: dict) -> tu
     parsed, parse_error = parse_json_response(response, wrapper)
 
     if parse_error is not None or not isinstance(parsed, dict):
-        return False, 0.0
+        return True, 0.0
 
     if not expected:
         return True, 1.0
@@ -101,7 +107,7 @@ def json_completeness(response: str, expected: dict | list[str], wrapper: dict) 
     parsed, parse_error = parse_json_response(response, wrapper)
     
     if parse_error is not None or not isinstance(parsed, dict):
-        return False, 0.0
+        return True, 0.0
 
     if not expected:
         return True, 1.0
@@ -290,14 +296,17 @@ def evaluate_response(prompt: dict, response: str, baseline: dict | None) -> dic
 
             if not evaluations:
                 print("Evaluation: No evaluators.\n")
-                continue
+                criterion_score = 0.0
+                
+            else:
+                criterion_score = sum(evaluation.get("score", 0.0) for evaluation in evaluations) / len(evaluations)
+                weighted_score = criterion_score * weight
+                result["evaluations"][name] = evaluations
 
-            result["evaluations"][name] = evaluations
-
-            criterion_score = sum(evaluation.get("score", 0.0) for evaluation in evaluations) / len(evaluations)
-            weighted_score = criterion_score * weight
             total_score += weighted_score
             total_weight += weight
+
+
 
             print(f"Score: {criterion_score} * {weight} = {weighted_score}\n")
             

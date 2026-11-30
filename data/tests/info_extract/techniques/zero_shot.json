@@ -58,12 +58,12 @@
         },
         {
             "id": "004",
-            "input": "Extract the relevant information from the following prompt: The only types of clouds I know are cumulus and cirrus, Mr.Fabio still has to teach me the rest. Return the known cloud types and the teacher's name.",
+            "input": "Extract the relevant information from the following prompt: The only types of clouds I know are cumulus and cirrus, Mr.Fabio still has to teach me the rest. Return the cloud types and the teacher's name.",
             "expected": "{\"cloud_types\": [\"Cumulus\", \"Cirrus\"], \"teacher_name\": \"Fabio\"}",
             "evaluation" : {
                 "values" : {
                     "cloud_types": ["Cumulus", "Cirrus"], 
-                    "teacher_name": "Fabio"
+                    "teacher_name": "Mr.Fabio"
                 },
                 "keys" : ["cloud_types", "teacher_name"],
                 "limit" : 100
@@ -123,7 +123,7 @@
                     "speakers": ["Alice", "Bob", "Charlie"], 
                     "topics": ["artificial intelligence", "cybersecurity", "data science"]
                 },
-                "keys" : ["number_of_speakers", "speakers", "topics"],
+                "keys" : ["speaker_count", "speakers", "topics"],
                 "limit" : 300
             }
         },

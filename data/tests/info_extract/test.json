@@ -41,8 +41,9 @@
                         "type" : "json_completeness"
                     },
                     {
-                        "type" : "json_missing"
+                        "type" : "json_unexpected"
                     }
+                    
                 ]
             }
         }
