@@ -125,8 +125,7 @@ def json_completeness(response: str, expected: dict | list[str], wrapper: dict) 
 
 def max_json_size(response: str, limit: int, wrapper: dict) -> bool:
     extracted = extract_wrapped_content(response, wrapper)
-    if extracted is None:
-        return False
+    extracted = extract_markdown_formatting(extracted)
     return len(extracted) <= limit
 
 def json_unexpected(response: str, expected: dict, wrapper: dict, allowed_extra: set[str] = set()):

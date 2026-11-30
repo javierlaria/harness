@@ -159,7 +159,7 @@ def run_test(complete_test: dict, client, model: str, repetitions: int = 1, save
     return result
 
 def build_result(test: dict, technique: dict, model: str, repetitions: int, runs: list) -> dict:
-    print(f"reached, {model}")
+    print(f"Finalizing: {model}")
     if model == "debug":
         return {
                 "run_id": str(uuid.uuid4()),
