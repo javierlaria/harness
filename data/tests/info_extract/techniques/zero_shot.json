@@ -59,7 +59,7 @@
         {
             "id": "004",
             "input": "Extract the relevant information from the following prompt: The only types of clouds I know are cumulus and cirrus, Mr.Fabio still has to teach me the rest. Return the cloud types and the teacher's name.",
-            "expected": "{\"cloud_types\": [\"Cumulus\", \"Cirrus\"], \"teacher_name\": \"Fabio\"}",
+            "expected": "{\"cloud_types\": [\"Cumulus\", \"Cirrus\"], \"teacher_name\": \"Mr.Fabio\"}",
             "evaluation" : {
                 "values" : {
                     "cloud_types": ["Cumulus", "Cirrus"], 
@@ -115,7 +115,7 @@
         },
         {
             "id": "008",
-            "input": "Extract the following information from this request: I am organizing a conference with 3 speakers: Alice, Bob, and Charlie. The topics they will cover are artificial intelligence, cybersecurity, and data science. Return the number of speakers, their names, and the topics.",
+            "input": "Extract the relevant information from the following prompt: I am organizing a conference with 3 speakers: Alice, Bob, and Charlie. The topics they will cover are artificial intelligence, cybersecurity, and data science. Return the speaker count, their names, and the topics.",
             "expected": "{\"speaker_count\": 3, \"speakers\": [\"Alice\", \"Bob\", \"Charlie\"], \"topics\": [\"artificial intelligence\", \"cybersecurity\", \"data science\"]}",
             "evaluation" : {
                 "values" : {
@@ -129,7 +129,7 @@
         },
         {
            "id": "009",
-           "input": "Extract the details from this shopping list: I need to buy 2 kg of apples, 1 litre of milk, 3 loaves of bread, and 12 eggs. Return the items list containing the product, quantity, and unit.",
+           "input": "Extract the relevant information from the following prompt: I need to buy 2 kg of apples, 1 litre of milk, 3 loaves of bread, and 12 eggs. Return the items list containing the product, quantity, and unit.",
            "expected": "{\"items\": [{\"product\": \"apples\", \"quantity\": 2, \"unit\": \"kg\"}, {\"product\": \"milk\", \"quantity\": 1, \"unit\": \"litre\"}, {\"product\": \"bread\", \"quantity\": 3, \"unit\": \"loaves\"}, {\"product\": \"eggs\", \"quantity\": 12, \"unit\": \"egg\"}]}",
            "evaluation": {
                "values": {

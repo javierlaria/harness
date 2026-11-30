@@ -20,16 +20,23 @@ def extract_markdown_formatting(response: str) -> str:
     if not isinstance(response, str):
         return ""
 
-    markdown_pattern = (r"```(?:json|python|py)?\s*\n?(.*?)```")
-    matches = re.findall(markdown_pattern, response.strip(),flags= re.IGNORECASE | re.DOTALL)
+    response = response.strip()
 
-    if matches:
-        return "\n\n".join(matches).strip()
+    match = re.search(
+        r"```(?:json|python|py)?[ \t]*\r?\n?(.*?)```",
+        response,
+        flags=re.IGNORECASE | re.DOTALL
+    )
+
+    if match:
+        return match.group(1).strip()
 
     return response
 
 def parse_json_response(response: str, wrapper: dict):
     extracted = extract_wrapped_content(response, wrapper)
+    extracted = extract_markdown_formatting(extracted)
+
     try:
         return json.loads(extracted), None
     except (json.JSONDecodeError, TypeError) as error:
@@ -66,15 +73,15 @@ def json_accuracy(response: str, expected: dict, wrapper: dict, cases: bool = Tr
     parsed, parse_error = parse_json_response(response, wrapper)
 
     if parse_error is not None or not isinstance(parsed, dict):
-        return True, 0.0
+        return False, 0.0
 
-    if not expected:
-        return True, 0.0
     
     expected = get_expected_json(expected)
 
     if not isinstance(expected, dict):
         return False, 0.0
+    if not expected:
+        return True, 1.0
 
     correct = 0
 
@@ -94,7 +101,7 @@ def json_missing(response: str, expected: dict | list[str], wrapper: dict) -> tu
     parsed, parse_error = parse_json_response(response, wrapper)
 
     if parse_error is not None or not isinstance(parsed, dict):
-        return True, 0.0
+        return False, 0.0
 
     if not expected:
         return True, 1.0
@@ -107,7 +114,7 @@ def json_completeness(response: str, expected: dict | list[str], wrapper: dict) 
     parsed, parse_error = parse_json_response(response, wrapper)
     
     if parse_error is not None or not isinstance(parsed, dict):
-        return True, 0.0
+        return False, 0.0
 
     if not expected:
         return True, 1.0
@@ -122,7 +129,7 @@ def max_json_size(response: str, limit: int, wrapper: dict) -> bool:
         return False
     return len(extracted) <= limit
 
-def json_unexpected(response: str, expected: dict, wrapper: dict, allowed_extra: set[str]|None = None):
+def json_unexpected(response: str, expected: dict, wrapper: dict, allowed_extra: set[str] = set()):
     parsed, parse_error = parse_json_response(response, wrapper)
     
     if parse_error is not None or not isinstance(parsed, dict):
@@ -131,13 +138,12 @@ def json_unexpected(response: str, expected: dict, wrapper: dict, allowed_extra:
     if not expected:
         return True, 1.0
     
-
     unexpected = [key for key in parsed if key not in expected and key not in allowed_extra]
 
     return True, 1.0 if not unexpected else 0.0
 
-def json_schema(response: str, expected: dict, wrapper: dict, allowed_extra: set[str]|None = None) -> tuple[bool, float]:
-    valid= evaluate_json_object(response, wrapper)
+def json_schema(response: str, expected: dict, wrapper: dict, allowed_extra: set[str] = set()) -> tuple[bool, float]:
+    valid = evaluate_json_object(response, wrapper)
 
     if not valid:
         return False, 0.0
@@ -146,19 +152,21 @@ def json_schema(response: str, expected: dict, wrapper: dict, allowed_extra: set
     unexpected, unex_score = json_unexpected(response, expected, wrapper, allowed_extra)
 
     if not missing or not unexpected:
-        return False, 0.0
+        return False, 1.0
 
     return True, miss_score * unex_score
 
 
-def exact_json(response: str, expected: dict, wrapper: dict | None) -> bool:
-    extracted = extract_wrapped_content(response, wrapper)
+def exact_json(response: str, expected: dict | str, wrapper: dict | None) -> bool:
+    parsed, parse_error = parse_json_response(response, wrapper)
+    if parse_error is not None:
+        return False
     try:
-        response_json = json.loads(extracted)
-        expected_json = json.loads(expected)
-        return response_json == expected_json
+        expected = get_expected_json(expected) 
     except (json.JSONDecodeError, TypeError):
         return False
+
+    return expected == parsed
 
 def syntax_check(response: str) -> bool:
     code = extract_markdown_formatting(response)
@@ -289,8 +297,7 @@ def evaluate_response(prompt: dict, response: str, baseline: dict | None) -> dic
             for evaluator in criterion.get("evaluators", []):
                 evaluation = run_evaluation(evaluator, response, prompt, expected_answer, wrapper)
                 print(f"Test: {evaluation.get("type")} -> {evaluation.get("score")}")
-                if evaluation["result_valid"]:
-                    evaluations.append(evaluation)
+                evaluations.append(evaluation)
 
             if not evaluations:
                 print("Evaluation: No evaluators.\n")
@@ -298,12 +305,12 @@ def evaluate_response(prompt: dict, response: str, baseline: dict | None) -> dic
                 
             else:
                 criterion_score = sum(evaluation.get("score", 0.0) for evaluation in evaluations) / len(evaluations)
-                weighted_score = criterion_score * weight
-                result["evaluations"][name] = evaluations
+            
+            weighted_score = criterion_score * weight
+            result["evaluations"][name] = evaluations
 
             total_score += weighted_score
             total_weight += weight
-
 
 
             print(f"Score: {criterion_score} * {weight} = {weighted_score}\n")
@@ -364,7 +371,7 @@ def run_evaluation(evaluator: dict, response: str, prompt: dict, expected_answer
 
         case "json_unexpected":
             expected = prompt.get("evaluation", {}).get("keys", [])
-            result = json_unexpected(response, expected, wrapper, allowed_extra= prompt.get("evaluation", {}).get("allowed_extra_keys", []))
+            result = json_unexpected(response, expected, wrapper, allowed_extra= prompt.get("evaluation", {}).get("allowed_extra_keys", set()))
 
         case "max_json_size":
             limit = prompt.get("evaluation", {}).get("limit", 1000)
@@ -372,7 +379,7 @@ def run_evaluation(evaluator: dict, response: str, prompt: dict, expected_answer
 
         case "json_schema":
             expected = prompt.get("evaluation", {}).get("expected_json", expected_answer)
-            result = json_schema(response, expected, wrapper, allowed_extra= prompt.get("evaluation", {}).get("allowed_extra_keys", []))
+            result = json_schema(response, expected, wrapper, allowed_extra= prompt.get("evaluation", {}).get("allowed_extra_keys", set()))
 
         case "syntax_check":
             result = syntax_check(response)
