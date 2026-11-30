@@ -4,17 +4,13 @@
     "description" : "Extract relevant information given a prompt, and format it into a json output.",
     "baseline" : {
         "expected_answers" : false,
-        "wrapper" : {
-            "in" : "<answer>",
-            "out" : "</answer>"
-        },
         "criterions" : {
 
             "accuracy" : {
                 "weight" : 0.5,
                 "evaluators" : [
                     {
-                        "type" : "proper_values"
+                        "type" : "json_accuracy"
                     },
                     {
                         "type" : "exact_json"
@@ -27,7 +23,7 @@
                 "weight" : 0.2,
                 "evaluators" : [
                     {
-                        "type" : "valid_json"
+                        "type" : "json_valid"
                     },
                     {
                         "type" : "max_json_size"
@@ -39,7 +35,13 @@
                 "weight" : 0.3,
                 "evaluators" : [
                     {
-                        "type" : "required_json_keys"
+                        "type" : "json_missing"
+                    },
+                    {
+                        "type" : "json_completeness"
+                    },
+                    {
+                        "type" : "json_missing"
                     }
                 ]
             }

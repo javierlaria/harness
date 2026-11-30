@@ -119,7 +119,7 @@
             "expected": "{\"speaker_count\": 3, \"speakers\": [\"Alice\", \"Bob\", \"Charlie\"], \"topics\": [\"artificial intelligence\", \"cybersecurity\", \"data science\"]}",
             "evaluation" : {
                 "values" : {
-                    "number_of_speakers": 3, 
+                    "speaker_count": 3, 
                     "speakers": ["Alice", "Bob", "Charlie"], 
                     "topics": ["artificial intelligence", "cybersecurity", "data science"]
                 },
@@ -130,7 +130,7 @@
         {
            "id": "009",
            "input": "Extract the details from this shopping list: I need to buy 2 kg of apples, 1 litre of milk, 3 loaves of bread, and 12 eggs. Return the items list containing the product, quantity, and unit.",
-           "expected": "{\"items\": [{\"product\": \"apples\", \"quantity\": 2, \"unit\": \"kg\"}, {\"product\": \"milk\", \"quantity\": 1, \"unit\": \"litre\"}, {\"product\": \"bread\", \"quantity\": 3, \"unit\": \"loaves\"}, {\"product\": \"eggs\", \"quantity\": 12, \"unit\": \"eggs\"}]}",
+           "expected": "{\"items\": [{\"product\": \"apples\", \"quantity\": 2, \"unit\": \"kg\"}, {\"product\": \"milk\", \"quantity\": 1, \"unit\": \"litre\"}, {\"product\": \"bread\", \"quantity\": 3, \"unit\": \"loaves\"}, {\"product\": \"eggs\", \"quantity\": 12, \"unit\": \"egg\"}]}",
            "evaluation": {
                "values": {
                    "items": [

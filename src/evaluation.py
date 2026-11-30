@@ -28,55 +28,124 @@ def extract_markdown_formatting(response: str) -> str:
 
     return response
 
+def parse_json_response(response: str, wrapper: dict):
+    extracted = extract_wrapped_content(response, wrapper)
+    try:
+        return json.loads(extracted), None
+    except (json.JSONDecodeError, TypeError) as error:
+        return None, str(error)
+
+def normalise_json(value, cases: bool = True):
+    if isinstance(value, str):
+        value = " ".join(value.strip().split())
+        return value.casefold() if cases else value
+    if isinstance(value, list):
+        return [normalise_json(item, cases = cases) for key, item in value.items()]
+    if isinstance(value, dict):
+        return {key: normalise_json(item, cases = cases) for key, item in value.items()}
+
+    return value
+
+def get_expected_json(response):
+    if isinstance(response, str):
+        return json.loads(response)
+    return response
+
 def valid_json(response: str, wrapper: dict) -> bool:
-    extracted = extract_wrapped_content(response, wrapper)
-    try:
-        json.loads(extracted)
-        return True
-    except (json.JSONDecodeError, TypeError):
-        return False
+    parsed, parse_error = parse_json_response(response, wrapper)
+    return parse_error is None
 
-def required_json_keys(response: str, keys: list, wrapper: dict) -> tuple[bool, float]:
-    extracted = extract_wrapped_content(response, wrapper)
-    try:
-        if not keys:
-            raise ValueError
-        loaded_json = json.loads(extracted)
-        if isinstance(loaded_json, dict):
-            score = 0.0
-            weight = 1.0 / len(keys)
-            for key in keys:
-                if key in loaded_json:
-                    score += weight
-            return True, score
-        else:
-            raise TypeError
-    except (json.JSONDecodeError, TypeError, ValueError):
+def evaluate_json_object(response: str, wrapper: dict) -> bool:
+    parsed, parse_error = parse_json_response(response, wrapper)
+    return parse_error is None and isinstance(parsed, dict)
+
+def json_accuracy(response: str, expected: dict, wrapper: dict, cases: bool = True) -> tuple[bool, float]:
+    parsed, parse_error = parse_json_response(response, wrapper)
+    if parse_error is not None or not isinstance(parsed, dict):
         return False, 0.0
 
-def proper_values(response: str, values: dict, wrapper: dict) -> tuple[bool, float]:
-    extracted = extract_wrapped_content(response, wrapper)
-    try:
-        if not values:
-            raise ValueError
-        loaded_json = json.loads(extracted)
-        if isinstance(loaded_json, dict):
-            score = 0.0
-            weight = 1.0 / len(values)
-            for key, value in values.items():
-                if loaded_json.get(key) == value:
-                    score += weight
-            return True, score
-        else:
-            raise TypeError
-    except (json.JSONDecodeError, TypeError, ValueError):
+    if not expected:
+        return True, 0.0
+    expected = get_expected_json(expected)
+    if not isinstance(expected, dict):
         return False, 0.0
+
+    correct = 0
+
+    for key, item in expected.items():
+        if key not in parsed: 
+            continue
+
+        received = normalise_json(parsed[key], cases)
+        item = normalise_json(item, cases)
+
+        if received == item:
+            correct += 1
+
+    return True, correct / len(expected)
+
+def json_missing(response: str, expected: dict | list[str], wrapper: dict) -> tuple[bool, float]:
+    parsed, parse_error = parse_json_response(response, wrapper)
+
+    if parse_error is not None or not isinstance(parsed, dict):
+        return False, 0.0
+
+    if not expected:
+        return True, 1.0
+
+    missing = [key for key in expected if key not in parsed]
+
+    return True, 1.0 if not missing else 0.0
+
+def json_completeness(response: str, expected: dict | list[str], wrapper: dict) -> tuple[bool, float]:
+    parsed, parse_error = parse_json_response(response, wrapper)
+    
+    if parse_error is not None or not isinstance(parsed, dict):
+        return False, 0.0
+
+    if not expected:
+        return True, 1.0
+
+    present = sum(1 for key in expected if key in parsed)
+
+    return True, present / len(expected)
 
 def max_json_size(response: str, limit: int, wrapper: dict) -> bool:
     extracted = extract_wrapped_content(response, wrapper)
     if extracted is None:
         return False
     return len(extracted) <= limit
+
+def json_unexpected(response: str, expected: dict, wrapper: dict, allowed_extra: set[str]|None = None):
+    parsed, parse_error = parse_json_response(response, wrapper)
+    
+    if parse_error is not None or not isinstance(parsed, dict):
+        return False, 0.0
+
+    if not expected:
+        return True, 0.0
+    expected = get_expected_json(expected)
+    if not isinstance(expected, dict):
+        return False, 0.0
+
+    unexpected = [key for key in parsed if key not in expected and key not in allowed_extra]
+
+    return True, 1.0 if not unexpected else 0.0
+
+def json_schema(response: str, expected: dict, wrapper: dict, allowed_extra: set[str]|None = None) -> tuple[bool, float]:
+    valid= evaluate_json_object(response, wrapper)
+
+    if not valid:
+        return False, 0.0
+
+    missing, miss_score = json_missing(response, expected, wrapper)
+    unexpected, unex_score = json_unexpected(response, expected, wrapper, allowed_extra)
+
+    if not missing or not unexpected:
+        return False, 0.0
+
+    return True, miss_score * unex_score
+
 
 def exact_json(response: str, expected: dict, wrapper: dict | None) -> bool:
     extracted = extract_wrapped_content(response, wrapper)
@@ -265,23 +334,39 @@ def run_evaluation(evaluator: dict, response: str, prompt: dict, expected_answer
         case "pattern":
             result = pattern_recognition(response, evaluator["pattern"])
 
-        case "valid_json":
+        case "json_valid":
             result = valid_json(response, wrapper)
 
         case "exact_json":
             result = exact_json(response, expected_answer, wrapper)
 
-        case "required_json_keys":
-            keys = prompt.get("evaluation", {}).get("keys", [])
-            result = required_json_keys(response, keys, wrapper)
+        case "json_object":
+            result = evaluate_json_object(response, wrapper)
 
-        case "proper_values":
-            values = prompt.get("evaluation", {}).get("values", [])
-            result = proper_values(response, values, wrapper)
+        case "json_accuracy":
+            expected = prompt.get("evaluation", {}).get("values", {})
+            result = json_accuracy(response, expected, wrapper, cases= prompt.get("evaluation", {}).get("cases", True))
+
+        case "json_missing":
+            expected = prompt.get("evaluation", {}).get("keys", [])
+            result = json_missing(response, expected, wrapper)
+
+        case "json_completeness":
+            expected = prompt.get("evaluation", {}).get("keys", [])
+            result = json_completeness(response, expected, wrapper)
+
+        case "json_unexpected":
+            expected = prompt.get("evaluation", {}).get("keys", [])
+            result = json_unexpected(response, expected, wrapper, allowed_extra= prompt.get("evaluation", {}).get("allowed_extra_keys", []))
 
         case "max_json_size":
             limit = prompt.get("evaluation", {}).get("limit", 1000)
             result = max_json_size(response, limit, wrapper)
+
+        case "json_schema":
+            expected = prompt.get("evaluation", {}).get("expected_json", expected_answer)
+            result = json_schema(response, expected, wrapper, allowed_extra= prompt.get("evaluation", {}).get("allowed_extra_keys", []))
+
         case "syntax_check":
             result = syntax_check(response)
 
