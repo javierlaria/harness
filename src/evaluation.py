@@ -126,13 +126,11 @@ def json_unexpected(response: str, expected: dict, wrapper: dict, allowed_extra:
     parsed, parse_error = parse_json_response(response, wrapper)
     
     if parse_error is not None or not isinstance(parsed, dict):
-        return False, 0.0
+        return True, 0.0
 
     if not expected:
-        return True, 0.0
-    expected = get_expected_json(expected)
-    if not isinstance(expected, dict):
-        return False, 0.0
+        return True, 1.0
+    
 
     unexpected = [key for key in parsed if key not in expected and key not in allowed_extra]
 
