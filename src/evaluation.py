@@ -16,6 +16,22 @@ def extract_wrapped_content(response: str, wrapper: dict) -> str:
 
     return response.strip()
 
+def extract_wrapped_content_only(response: str, wrapper: dict) -> str:
+    if not isinstance(response, str):
+        return ""
+
+    if not wrapper or not wrapper.get("in") or not wrapper.get("out"):
+        return response.strip()
+
+    match = re.search(
+        rf"{wrapper.get("in")}(.*?){wrapper.get("out")}",
+        response,
+        flags = re.IGNORECASE | re.DOTALL
+    )
+    if match:
+        return match.group(1).strip()
+    return response.strip()
+
 def extract_markdown_formatting(response: str) -> str:
     if not isinstance(response, str):
         return ""
@@ -34,7 +50,7 @@ def extract_markdown_formatting(response: str) -> str:
     return response
 
 def parse_json_response(response: str, wrapper: dict):
-    extracted = extract_wrapped_content(response, wrapper)
+    extracted = extract_wrapped_content_only(response, wrapper)
     extracted = extract_markdown_formatting(extracted)
 
     try:
@@ -124,9 +140,9 @@ def json_completeness(response: str, expected: dict | list[str], wrapper: dict) 
     return True, present / len(expected)
 
 def max_json_size(response: str, limit: int, wrapper: dict) -> bool:
-    extracted = extract_wrapped_content(response, wrapper)
-    extracted = extract_markdown_formatting(extracted)
-    return len(extracted) <= limit
+    parsed, parse_error = parse_json_response(response, wrapper)
+    
+    return len(parsed) <= limit
 
 def json_unexpected(response: str, expected: dict, wrapper: dict, allowed_extra: set[str] = set()):
     parsed, parse_error = parse_json_response(response, wrapper)
@@ -240,22 +256,26 @@ def wrap(text: str, wrapper: dict):
 
 def exact_match(response: str, expected: str, wrapper: dict) -> bool:
     if wrapper:
-        expected = wrap(expected, wrapper)
-    return response.strip().lower() == expected.strip().lower()
+        extracted = extract_wrapped_content_only(response, wrapper)
+    return extracted.strip().lower() == expected.strip().lower()
 
 def normalized_matching(response: str, expected: str, wrapper: dict) -> float:
     if wrapper:
-        expected = wrap(expected, wrapper)
-    return float(normalize(response) == normalize(expected))
+        extracted = extract_wrapped_content_only(response, wrapper)
+    return float(normalize(extracted) == normalize(expected))
 
 def keywords(response: str, keywords: list[str]) -> bool:
     return all(keyword.lower() in response.lower() for keyword in keywords)
 
-def max_word_count(response: str, limit: int) -> bool:
-    return len(response.split()) <= limit 
+def max_word_count(response: str, wrapper: dict, limit: int) -> bool:
+    if wrapper:
+        extracted = extract_wrapped_content_only(response, wrapper)
+    return len(extracted.split()) <= limit 
 
-def min_word_count(response: str, limit: int) -> bool:
-    return len(response.split()) >= limit 
+def min_word_count(response: str, wrapper: dict, limit: int) -> bool:
+    if wrapper:
+        extracted = extract_wrapped_content_only(response, wrapper)
+    return len(extracted.split()) >= limit 
 
 def pattern_recognition(response: str, pattern: str) -> bool:
     return bool(re.search(pattern, response))
@@ -339,10 +359,10 @@ def run_evaluation(evaluator: dict, response: str, prompt: dict, expected_answer
             result = keywords(response, evaluator["keywords"])
 
         case "max_word_count":
-            result = max_word_count(response, evaluator["limit"])
+            result = max_word_count(response, wrapper,  evaluator["limit"])
 
         case "min_word_count":
-            result = min_word_count(response, evaluator["limit"])
+            result = min_word_count(response, wrapper, evaluator["limit"])
         
         case "pattern":
             result = pattern_recognition(response, evaluator["pattern"])
